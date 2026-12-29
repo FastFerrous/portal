@@ -35,10 +35,12 @@ $(RELEASE_TARGET): $(RELEASE_OBJS)
 $(DEBUG_TARGET): $(DEBUG_OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^
 
-$(RELEASE_DIR)/%.o: $(SRC_DIR)/%.c | $(RELEASE_DIR)
+HEADERS = $(wildcard includes/*.h)
+
+$(RELEASE_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS) | $(RELEASE_DIR)
 	$(CC) $(RELEASE_CFLAGS) -c -o $@ $<
 
-$(DEBUG_DIR)/%.o: $(SRC_DIR)/%.c | $(DEBUG_DIR)
+$(DEBUG_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS) | $(DEBUG_DIR)
 	$(CC) $(DEBUG_CFLAGS) -c -o $@ $<
 
 $(RELEASE_DIR) $(DEBUG_DIR):
