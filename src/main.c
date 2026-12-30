@@ -69,6 +69,10 @@ int main(void)
         goto exit; 
     }
 
+    /* initilize network operations and perform specified mode execution */
+    
+
+
     result = PORTAL_SUCC; 
 
 exit:
