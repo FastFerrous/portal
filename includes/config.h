@@ -5,7 +5,7 @@
 #include "portal.h"
 #include "slice.h"
 
-#define PORTAL_CONFIG_LEN 1024
+#define PORTAL_CONFIG_LEN 2048
 #define SPKI_LEN 32                 
 #define MAXIMUM_CB_SECONDS 28800    /* 8 hours */
 #define MAXIMUM_CB_ATTEMPTS 5
