@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include "config.h"
+#include "token.h"
 
 typedef enum tls_conn_status_t
 {

@@ -1,11 +1,13 @@
+#include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include "portal.h"
-#include "debug.h"
 #include "config.h"
+#include "tls.h"
+#include "debug.h"
 
 /**
  * @brief Acquire an abstract Unix socket to serve as a process lock, avoiding duplicate processes
@@ -46,6 +48,7 @@ int main(void)
 {
     int result = PORTAL_ERR; 
     int lock = 0; 
+    tls_conn_t *tls = NULL; 
 
     /* loop through and close std descriptors */
 #ifndef DEBUG
@@ -69,9 +72,12 @@ int main(void)
         goto exit; 
     }
 
-    /* initilize network operations and perform specified mode execution */
-    
-
+    /* initilize network operations and execute specified mode */
+    tls = tls_new(&config); 
+    if(NULL == tls)
+    {
+        goto exit; 
+    }
 
     result = PORTAL_SUCC; 
 
@@ -79,6 +85,11 @@ exit:
     if (0 <= lock)
     {
         close(lock); 
+    }
+
+    if(tls)
+    {
+        tls_destroy(&tls);
     }
 
     return result;
