@@ -4,6 +4,8 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include "portal.h"
+#include "debug.h"
+#include "config.h"
 
 /**
  * @brief Acquire an abstract Unix socket to serve as a process lock, avoiding duplicate processes
@@ -23,11 +25,18 @@ static int acquire_lock(void)
     addr.sun_family = AF_UNIX;
     memcpy(addr.sun_path, PORTAL_LOCK, sizeof(PORTAL_LOCK));
 
+    DBG("Attempting to acquire lock..."); 
+
     if(-1 == bind(fd, (struct sockaddr*)&addr, offsetof(struct sockaddr_un, sun_path) + sizeof(PORTAL_LOCK)))
     {
         close(fd); 
         fd = -1; 
+
+        DBG("Unable to acquire lock");
+        goto exit; 
     }
+    
+    DBG("Acquired"); 
 
 exit: 
     return fd;
@@ -39,10 +48,12 @@ int main(void)
     int lock = 0; 
 
     /* loop through and close std descriptors */
+#ifndef DEBUG
     for(int i = 0; i < PORTAL_STD_FDS; i++)
     {
         close(i); 
     }
+#endif
 
     /* attempt to acquire the abstract socket, if unsuccessful, terminate the program as we are a duplicate process */
     lock = acquire_lock(); 
@@ -51,7 +62,12 @@ int main(void)
         goto exit; 
     }
 
-    sleep(60); 
+    /* parse stamped configuration */
+    portal_config_t config = {0}; 
+    if(PORTAL_ERR == parse_configuration(&config))
+    {
+        goto exit; 
+    }
 
     result = PORTAL_SUCC; 
 
