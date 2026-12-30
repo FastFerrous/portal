@@ -53,9 +53,9 @@ static portal_err_t parse_field(Slice *field, int *index, uint16_t count, uint8_
 {
     portal_err_t result = PORTAL_ERR; 
 
-    if(NULL == field || NULL == index)
+    if(NULL == field || NULL == index || 0 == count || 0 == elem_size)
     {
-        DBG("Invalid parameter"); 
+        DBG("Invalid parameter(s)"); 
         goto exit; 
     }
 
@@ -114,14 +114,14 @@ static portal_err_t parse_callback_args(portal_config_t *config, int *index)
         goto exit; 
     }
 
-    if(MAXIMUM_CB_SECONDS < config->interval)
+    if(0 == config->interval || MAXIMUM_CB_SECONDS < config->interval)
     {
         DBG("Invalid Callback Interval Value -- %d", config->interval); 
         goto exit; 
     }
 
     config->max_cb = configuration[*index]; 
-    if(MAXIMUM_CB_ATTEMPTS < config->max_cb)
+    if(0 == config->max_cb || MAXIMUM_CB_ATTEMPTS < config->max_cb)
     {
         DBG("Invalid Maximum Callback Value -- %d", config->max_cb); 
         goto exit; 
@@ -132,10 +132,13 @@ static portal_err_t parse_callback_args(portal_config_t *config, int *index)
     uint8_t sni_len = configuration[*index];
     *index += sizeof(unsigned char); 
 
-    if(PORTAL_ERR == parse_field(&config->sni, index, sni_len, sizeof(unsigned char)))
+    if (0 != sni_len)
     {
-        DBG("Unable to extract sni from stamped buffer"); 
-        goto exit; 
+        if(PORTAL_ERR == parse_field(&config->sni, index, sni_len, sizeof(unsigned char)))
+        {
+            DBG("Unable to extract sni from stamped buffer"); 
+            goto exit; 
+        }
     }
 
     result = PORTAL_SUCC; 
@@ -252,5 +255,3 @@ exit:
     return result; 
 }  
 
-
-// make sure values are non zero before extraction as those are not valid. just 1 - values
