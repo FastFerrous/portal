@@ -1,7 +1,6 @@
 #include <stdlib.h>
 #include "endianness.h"
 #include "slice.h"
-#include "debug.h"
 
 bool u64_swap_from_slice(const Slice *slice, uint64_t *result)
 {
@@ -53,7 +52,7 @@ bool u16_swap_from_slice(const Slice *slice, uint16_t *result)
     }
 
     *result =
-        slice->data[0] << 8 | slice->data[1];
+        (uint16_t)(slice->data[0] << 8 | slice->data[1]);
 
     return true;
 }

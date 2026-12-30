@@ -37,7 +37,7 @@ typedef struct portal_config_t {
  * @brief parse static buffer and extract runtime configuration
  *
  * @param config user supplied portal_config_t ptr to store extracted runtime configuration
- * @return PORTAL_OK on success, or an error code on failure.
+ * @return PORTAL_SUCC on success, or an error code on failure.
  */
 portal_err_t parse_configuration(portal_config_t *config);
 
