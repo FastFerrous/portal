@@ -24,8 +24,8 @@ typedef struct portal_config_t {
     uint16_t port; 
     Slice address;
     Slice spki;  
-    Slice pubkey; 
-    Slice privkey; 
+    Slice client_cert; 
+    Slice private_key; 
 
     /* callback mode params */
     uint16_t interval;

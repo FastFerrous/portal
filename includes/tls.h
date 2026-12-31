@@ -5,6 +5,8 @@
 #include "config.h"
 #include "token.h"
 
+#define INVALID_SOCKET_FD -1
+
 typedef enum tls_conn_status_t
 {
     /*
@@ -28,7 +30,7 @@ typedef enum tls_conn_status_t
 
 typedef struct tls_conn_t
 {
-    /* opaque pointer into library specific contexts ie mbedTLS, openSSL, etc. */
+    /* opaque pointer into library specific contexts ie wolfssl, mbedTLS, openSSL, etc. */
     void *ctx;
 
     /* underlying fd used within the context; shared for event monitoring, if needed */

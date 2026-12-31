@@ -7,6 +7,9 @@ from enum import IntEnum
 
 DEBUG_PORTAL_BIN = "./build/debug/portal"
 DEBUG_PORTAL_OUT = "./build/debug/portal.patched"
+CLIENT_CERTIFICATE = "./framework/certs/out/client.crt.der"
+CLIENT_PRIVATE_KEY = "./framework/certs/out/client.key.der"
+CLIENT_SPKI_HASH = "./framework/certs/out/server.spki.sha256"
 
 
 class PortalMode(IntEnum): 
@@ -39,13 +42,16 @@ def main() -> None:
     print(f"Address Length: {addr_len}")
     print(f"Address: {address}")
 
-    spki = randbytes(32)
-    print(f"SPKI Hash: {spki}")
+    with open(CLIENT_SPKI_HASH, "rb") as f:
+        spki = f.read()
+    print(f"SPKI Hash: {spki.hex()}")
 
-    cert = randbytes(randint(350,550))
+    with open(CLIENT_CERTIFICATE, "rb") as f:
+        cert = f.read()
     print(f"Client Cert Length: {len(cert)}")
 
-    privkey = randbytes(150)
+    with open(CLIENT_PRIVATE_KEY, "rb") as f:
+        privkey = f.read()
     print(f"Private Key Length: {len(privkey)}")
 
     interval = randint(1, 28800)

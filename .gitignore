@@ -36,3 +36,5 @@ dkms.conf
 *.dwo
 build/
 mbedtls/
+deps/wolfssl/
+framework/certs/out/

@@ -51,7 +51,7 @@ int main(void)
     tls_conn_t *tls = NULL; 
 
     /* loop through and close std descriptors */
-#ifndef DEBUG
+#ifndef PORTAL_DEBUG
     for(int i = 0; i < PORTAL_STD_FDS; i++)
     {
         close(i); 
@@ -76,21 +76,26 @@ int main(void)
     tls = tls_new(&config); 
     if(NULL == tls)
     {
+        DBG("Error while instantiating the underlying TLS library"); 
         goto exit; 
     }
+
+    DBG("tls: %p", (void*)tls); 
 
     result = PORTAL_SUCC; 
 
 exit:
-    if (0 <= lock)
-    {
-        close(lock); 
-    }
 
     if(tls)
     {
         tls_destroy(&tls);
     }
 
+    if (0 <= lock)
+    {
+        close(lock); 
+    }
+
     return result;
 }
+

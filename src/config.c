@@ -207,17 +207,17 @@ portal_err_t parse_configuration(portal_config_t *config)
         goto exit; 
     }
 
-    uint16_t pubkey_len = 0; 
-    memcpy(&pubkey_len, &configuration[index], sizeof(uint16_t)); 
+    uint16_t cert_len = 0; 
+    memcpy(&cert_len, &configuration[index], sizeof(uint16_t)); 
     index += sizeof(uint16_t); 
 
     uint16_t privkey_len = 0; 
     memcpy(&privkey_len, &configuration[index], sizeof(uint16_t)); 
     index += sizeof(uint16_t); 
 
-    if(!u16_swap(pubkey_len, &pubkey_len))
+    if(!u16_swap(cert_len, &cert_len))
     {
-        DBG("Error while attempting to convert endianness of the public key length -- %d", pubkey_len); 
+        DBG("Error while attempting to convert endianness of the public key length -- %d", cert_len); 
         goto exit; 
     }
 
@@ -227,13 +227,13 @@ portal_err_t parse_configuration(portal_config_t *config)
         goto exit; 
     }
 
-    if(PORTAL_ERR == parse_field(&config->pubkey, &index, pubkey_len, sizeof(unsigned char)))
+    if(PORTAL_ERR == parse_field(&config->client_cert, &index, cert_len, sizeof(unsigned char)))
     {
         DBG("Error while attempting to extract public key from stamped configuration"); 
         goto exit; 
     }
 
-    if(PORTAL_ERR == parse_field(&config->privkey, &index, privkey_len, sizeof(unsigned char)))
+    if(PORTAL_ERR == parse_field(&config->private_key, &index, privkey_len, sizeof(unsigned char)))
     {
         DBG("Error while attempting to extract private key from stamped configuration"); 
         goto exit; 
