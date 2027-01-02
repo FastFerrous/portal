@@ -45,7 +45,8 @@
 #define OPENSSL_EXTRA_X509_SMALL
 #define KEEP_PEER_CERT
 
-/* strip unused algorithms */
+/* strip unused algorithms and data */
+#define NO_ERROR_STRINGS
 #define NO_RSA
 #define NO_DH
 #define NO_DSA
@@ -59,6 +60,12 @@
 /* no filesystem — certs loaded from buffers */
 #define NO_FILESYSTEM
 
+/* entropy via getrandom() syscall — no filesystem needed */
+#define WOLFSSL_GETRANDOM
+
+/* debug: compiled in unconditionally, activated at runtime by wolfSSL_Debugging_ON() */
+#define DEBUG_WOLFSSL
+
 /* misc */
 #define WOLFSSL_AES_CBC_LENGTH_CHECKS
 #define WOLFSSL_EXTRA_ALERTS
@@ -69,10 +76,5 @@
 #define WC_NO_ASYNC_THREADING
 #define NO_DO178
 #define NO_SESSION_CACHE_REF
-
-/* post-quantum (from default TLS 1.3 build) */
-#define WOLFSSL_HAVE_MLKEM
-#define WOLFSSL_PQC_HYBRIDS
-#define WOLFSSL_TLS_NO_MLKEM_STANDALONE
 
 #endif

@@ -6,13 +6,41 @@
 #include "tls.h"
 #include "portal.h"
 #include "config.h"
+#include "token.h"
 #include "debug.h"
 
+/* 
+* wolfssl required session and instance structures
+* stored in a single structure to support tls generics
+*/
 typedef struct wolfssl_ctx_t {
     bool isInitialized; 
     WOLFSSL_CTX *ssl_ctx; 
     WOLFSSL *ssl; 
 } wolfssl_ctx_t; 
+
+/* static declarations */
+static tls_conn_status_t w_connect(struct tls_conn_t *conn, portal_config_t *config); 
+// static tls_conn_status_t w_listen(tls_conn_t *conn, portal_config_t *config, CancellationToken *token); 
+// static tls_conn_status_t w_send(struct tls_conn_t *conn, const unsigned char *buf, size_t len); 
+// static tls_conn_status_t w_recv(struct tls_conn_t *conn, unsigned char *buf, size_t len); 
+// static tls_conn_status_t w_destroy(void *ctx); 
+
+/* debug callback for wolfssl error printing */
+#ifdef PORTAL_DEBUG
+void w_printdebug(const int logLevel, const char* const logMessage)
+{
+    if(NULL == logMessage)
+    {
+        return; 
+    }
+
+    (void)logLevel; 
+
+    DBG("%s", logMessage); 
+    return; 
+}
+#endif 
 
 /* custom callback used by wolfssl during certificate verification failure */
 static int verify_spki_hash(int preverify_ok, WOLFSSL_X509_STORE_CTX *store)
@@ -21,6 +49,11 @@ static int verify_spki_hash(int preverify_ok, WOLFSSL_X509_STORE_CTX *store)
     bool isInit = false; 
     unsigned char *spki = NULL; 
     wc_Sha256 sha = {0}; 
+
+    if(NULL == store || NULL == store->userCtx)
+    {
+        goto exit; 
+    }
 
     /* ignoring, we are making our decision based on the spki hash comparison */
     (void)preverify_ok; 
@@ -39,7 +72,7 @@ static int verify_spki_hash(int preverify_ok, WOLFSSL_X509_STORE_CTX *store)
         goto exit; 
     }
 
-    spki = calloc(sizeof(unsigned char), len); 
+    spki = calloc(1, len); 
     if(NULL == spki)
     {
         goto exit; 
@@ -51,7 +84,6 @@ static int verify_spki_hash(int preverify_ok, WOLFSSL_X509_STORE_CTX *store)
         goto exit; 
     }
 
-    unsigned char hash[WC_SHA256_DIGEST_SIZE] = {0}; 
     if (0 != wc_InitSha256(&sha))
     {
         goto exit; 
@@ -64,21 +96,18 @@ static int verify_spki_hash(int preverify_ok, WOLFSSL_X509_STORE_CTX *store)
         goto exit; 
     }
 
+    unsigned char hash[WC_SHA256_DIGEST_SIZE] = {0}; 
     if (0 != wc_Sha256Final(&sha, hash))
     {
         goto exit; 
     }
 
-    /* compare against the pinned hash */
-    /* you'll need access to config->spki here — 
-       pass it via wolfSSL_SetIOReadCtx or a static/global */
+    /* compare patched spki to calculated hash */
+    if (0 == memcmp(hash, ((portal_config_t*)store->userCtx)->spki.data, WC_SHA256_DIGEST_SIZE))
+    {
+        return 1;  
+    }
 
-    // if (0 == memcmp(hash, pinned_spki, WC_SHA256_DIGEST_SIZE))
-    // {
-    //     return 1;  /* accept */
-    // }
-
-    // allocate on heap 
 exit: 
     if(spki)
     {
@@ -93,6 +122,40 @@ exit:
     return result; 
 }
 
+/* creates a new ssl session from the derived context and attempts to perform a connection to the provided address */
+static tls_conn_status_t w_connect(struct tls_conn_t *conn, portal_config_t *config)
+{
+    int temp_fd = INVALID_SOCKET_FD; 
+    tls_conn_status_t status = TLS_INVALID_ARGS; 
+
+    DBG("w_connect..."); 
+
+    if(NULL == conn || NULL == conn->ctx || NULL == conn->connect || NULL == config)
+    {
+        DBG("invalid paramater(s)"); 
+        goto exit; 
+    }
+
+    /* expose underlying structure */
+    wolfssl_ctx_t *ctx = conn->ctx; 
+
+    /* create ssl instance */
+    ctx->ssl = wolfSSL_new(ctx->ssl_ctx); 
+    if(NULL == ctx->ssl)
+    {
+        DBG("unable to create ssl instance"); 
+        status = TLS_INTERNAL_ERR; 
+        goto exit; 
+    }
+
+    /* create initial socket and attempt connection */
+    
+
+
+exit: 
+    return status; 
+}
+
 tls_conn_t *tls_new(portal_config_t *config)
 {
     bool result = false; 
@@ -100,6 +163,18 @@ tls_conn_t *tls_new(portal_config_t *config)
     wolfssl_ctx_t *ctx = NULL; 
 
     DBG("Initializing WolfSSL..."); 
+
+#ifdef PORTAL_DEBUG
+    if (0 != wolfSSL_SetLoggingCb(w_printdebug))
+    {
+        goto exit; 
+    }
+
+    if (0 != wolfSSL_Debugging_ON())
+    {
+        goto exit; 
+    }
+#endif 
 
     if(NULL == config)
     {
@@ -129,7 +204,6 @@ tls_conn_t *tls_new(portal_config_t *config)
     /* initialize wolfssl and set method based off runtime configuration */
     if(SSL_SUCCESS != wolfSSL_Init())
     {
-        DBG("wolfSSL_Init() error"); 
         goto exit; 
     }
 
@@ -140,7 +214,6 @@ tls_conn_t *tls_new(portal_config_t *config)
 
     if(NULL == method)
     {
-        DBG("wolfTLSv1_3_server_method()/wolfTLSv1_3_client_method() error"); 
         goto exit; 
     }
 
@@ -148,29 +221,28 @@ tls_conn_t *tls_new(portal_config_t *config)
     ctx->ssl_ctx = wolfSSL_CTX_new(method); 
     if (NULL ==  ctx->ssl_ctx)
     {
-        DBG("wolfSSL_CTX_new()"); 
         goto exit;
     }
 
     /* import the client certificate and private key */
     if(SSL_SUCCESS != wolfSSL_CTX_use_certificate_buffer(ctx->ssl_ctx, config->client_cert.data, config->client_cert.len, SSL_FILETYPE_ASN1))
     {
-        DBG("wolfSSL_CTX_use_certificate_buffer() error"); 
         goto exit; 
     }
 
     if(SSL_SUCCESS != wolfSSL_CTX_use_PrivateKey_buffer(ctx->ssl_ctx, config->private_key.data, config->private_key.len, SSL_FILETYPE_ASN1))
     {
-        DBG("wolfSSL_CTX_use_PrivateKey_buffer() error"); 
         goto exit; 
     }
+
+    /* store spki hash within the store for retrieval on spki validation */
+    wolfSSL_CTX_SetCertCbCtx(ctx->ssl_ctx, (void *)slice_get(&config->spki, 0)); 
 
     /* setup mtls and spki validation */
     wolfSSL_CTX_set_verify(ctx->ssl_ctx, WOLFSSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, verify_spki_hash); 
 
-    /* setup ssl instance */
-
     /* setup vtable */
+    tls->connect = w_connect; 
 
     result = true; 
 
@@ -193,6 +265,11 @@ void tls_destroy(tls_conn_t **tls_conn)
     wolfssl_ctx_t *ctx = (*tls_conn)->ctx; 
     if (ctx)
     {
+        if(ctx->ssl)
+        {
+            wolfSSL_shutdown(ctx->ssl); 
+            wolfSSL_free(ctx->ssl); 
+        }
 
         if(ctx->ssl_ctx)
         {
@@ -214,7 +291,5 @@ exit:
     return; 
 }
 
-// SSL_new()  SSL_free() (SSL_Shutdown() ||wolfSSL_shutdown) SSL_set_fd()
-// create hash wrapper function to braek from the callback a bit
-// create custom destroy function as intended, and then link to that. do that once done and we can break down the tls_destroy appropriately
-
+// wolfSSL_new(), wolfSSL_free(), wolfSSL_shutdown(), wolfSSL_set_fd() -- per instance, so not performed on session 
+// once all destroy functionality is present for connect and listen on initial, lets rework destroy to call into the private destroy 

@@ -1,4 +1,3 @@
-#include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
 #include <unistd.h>
@@ -81,6 +80,7 @@ int main(void)
     }
 
     DBG("tls: %p", (void*)tls); 
+    tls->connect(tls, &config); 
 
     result = PORTAL_SUCC; 
 
@@ -99,3 +99,4 @@ exit:
     return result;
 }
 
+// custom portal macros for free and allocations -- get rid of stupid 1 in calloc
